@@ -1,0 +1,11 @@
+{
+    "extends": "@tsconfig/node20/tsconfig.json",
+    "include": ["server/**/*.ts", "shared/**/*.ts"],
+    "compilerOptions": {
+        "noEmit": true,
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "allowImportingTsExtensions": true,
+        "types": ["node"]
+    }
+}

@@ -1,334 +1,218 @@
-import type { ZRenderType } from 'zrender';
-import { circle, cross, line, polygon, text } from '../draw-tools/index';
-import { parseBtsData } from './parse-bts-data';
+import type { Element, Group } from 'zrender';
+import type { HospitalEvent, SlotRecord, TemperatureSite } from '../../../../shared/temperature-sheet';
+import { chartColors, chartGrid, type ChartLayout, summaryRows } from '../draw-base';
+import { circle, cross, line, text, type Point } from '../draw-tools';
+import { isOnScale, seriesBounds, seriesSegments, type ChartDay, type SeriesName } from '../chart-model';
 
-// config
-let c = {} as BtsConf;
-const font_size = 14;
-
-// 绘制体温单数据图表
-// @param cvs - zrender画布实例
-// @param conf - 配置参数，包含单位长度等信息
-// @param data - 体温单数据，包含7天的数据，每天6个时间段
-export const drawData = (cvs: ZRenderType, conf: BtsConf, data: BtsData) => {
-    c = conf;
-
-    // 解析数据
-    const {
-        dateList,
-        daysInHospital,
-        temperatureList,
-        physicalCoolingList,
-        pulseList,
-        heartRateList,
-        painScoreList,
-    } = parseBtsData(data);
-
-    // 换算成坐标
-    const temperatureXList = temperatureList.map(val => {
-        if (val) {
-            return 51 * c.unit - ((val - 34) / 0.2) * c.unit;
-        } else {
-            return 0;
-        }
-    });
-    drawDataLine(
-        cvs,
-        temperatureXList,
-        temperatureList,
-        (p: Point, value: number) => {
-            const cross_line_arr = cross(
-                {
-                    x: p.x,
-                    y: p.y,
-                },
-                {
-                    stroke: 'blue',
-                    lineWidth: 3,
-                },
-                5,
-                2,
-                `体温：${value}℃`
-            );
-            for (const line of cross_line_arr) {
-                cvs.add(line);
-            }
-        },
-        'blue'
-    );
-
-    const physicalCoolingXList = physicalCoolingList.map(val => {
-        if (val) {
-            return 51 * c.unit - ((val - 34) / 0.2) * c.unit;
-        } else {
-            return 0;
-        }
-    });
-    drawDownBt(cvs, physicalCoolingXList, temperatureXList);
-    drawCenterFlag(cvs, physicalCoolingXList, physicalCoolingList, (p: Point) => {
-        cvs.add(
-            circle(
-                {
-                    x: p.x,
-                    y: p.y,
-                },
-                4,
-                {
-                    stroke: 'red',
-                    lineWidth: 1,
-                    fill: 'white',
-                }
-            )
-        );
-    });
-
-    const hrXList = heartRateList.map(val => {
-        if (val) {
-            return 51 * c.unit - ((val - 20) / 5) * c.unit;
-        } else {
-            return 0;
-        }
-    });
-    drawDataLine(
-        cvs,
-        hrXList,
-        heartRateList,
-        (p: Point) => {
-            cvs.add(
-                circle(
-                    {
-                        x: p.x,
-                        y: p.y,
-                    },
-                    4,
-                    {
-                        stroke: 'red',
-                        lineWidth: 1,
-                        fill: 'white',
-                    }
-                )
-            );
-        },
-        'red'
-    );
-
-    const pulseXList = pulseList.map(val => {
-        if (val) {
-            return 51 * c.unit - ((val - 20) / 5) * c.unit;
-        } else {
-            return 0;
-        }
-    });
-    drawDataLine(
-        cvs,
-        pulseXList,
-        pulseList,
-        (p: Point) => {
-            cvs.add(
-                circle(
-                    {
-                        x: p.x,
-                        y: p.y,
-                    },
-                    3,
-                    {
-                        stroke: 'red',
-                        lineWidth: 1,
-                        fill: 'red',
-                    }
-                )
-            );
-        },
-        'red'
-    );
-    // 疼痛评分
-    const painScoreXList = painScoreList.map(val => {
-        if (val) {
-            return 11 * c.unit - (val / 2) * c.unit;
-        } else {
-            return 0;
-        }
-    });
-    drawDataLine(
-        cvs,
-        painScoreXList,
-        painScoreList,
-        (p: Point, value: number) => {
-            cvs.add(
-                circle(
-                    {
-                        x: p.x,
-                        y: p.y,
-                    },
-                    4,
-                    {
-                        stroke: 'black',
-                        lineWidth: 1,
-                        fill: 'black',
-                    },
-                    2,
-                    `评分：${value}`
-                )
-            );
-        },
-        'black'
-    );
-    // 画日期
-    dateList.forEach((date, index) => {
-        const x = 6 * c.unit + index * (6 * c.unit) + c.unit;
-        const y = (c.unit - font_size) / 2;
-        cvs.add(text({ x: x, y: y }, date, { textFill: 'black', fontSize: font_size }));
-    });
-    // 画住院天数
-    daysInHospital.forEach((day, index) => {
-        const x = 6 * c.unit + index * (6 * c.unit) + c.unit * 2 + (2 * c.unit - font_size) / 2;
-        const y = c.unit + (c.unit - font_size) / 2;
-        cvs.add(text({ x: x, y: y }, day.toString(), { textFill: 'black', fontSize: font_size }));
-    });
+const eventNames = {
+    admission: '入院', transfer_in: '转入', transfer_out: '转出', operation: '手术',
+    delivery: '分娩', discharge: '出院', death: '死亡', return: '抱回',
 };
+const interruptionNames = { refused: '拒测', away: '离院', unmeasurable: '体温不升' };
+const temperatureSites: Record<TemperatureSite, string> = { axillary: '腋温', oral: '口温', rectal: '肛温' };
+const seriesNames: Record<SeriesName, string> = {
+    temperature: '体温', pulse: '脉搏', heartRate: '心率', painScore: '疼痛评分',
+};
+const seriesColors = {
+    temperature: chartColors.blue, pulse: chartColors.red,
+    heartRate: chartColors.red, painScore: chartColors.black,
+};
+const seriesOrder = ['temperature', 'pulse', 'heartRate', 'painScore'] as const;
 
-// 绘制脉搏和心率之间的阴影区域
-// @param cvs - zrender画布实例
-// @param p_ls - 脉搏数据数组（已转换为坐标值）
-// @param hr_ls - 心率数据数组（已转换为坐标值）
-const drawPHrShadow = (cvs: ZRenderType, p_ls: number[], hr_ls: number[]) => {
-    var point_ls = [] as Point[];
-    for (let index = 0; index < p_ls.length; index++) {
-        const y_p = p_ls[index];
-        const y_hr = hr_ls[index];
-        const x = index * c.unit + 6 * c.unit + c.unit / 2;
-        if (y_p !== 0 && y_hr !== 0) {
-            point_ls.push({
-                x: x,
-                y: y_hr,
+export interface ChartTip extends Point {
+    content: string;
+}
+
+/** @description 查找曲线坐标，体温和脉搏刻度共用同一绘图区 */
+function ordinate(series: SeriesName, value: number) {
+    const [min, max] = seriesBounds[series];
+    const high = series === 'painScore' ? chartGrid.painTop : chartGrid.vitalTop;
+    const low = series === 'painScore' ? chartGrid.vitalTop : chartGrid.vitalBottom;
+    const position = (value - min) / (max - min);
+    return low - position * (low - high);
+}
+
+/** @description 格式化住院事件的图面文本 */
+function eventLabel(event: HospitalEvent) {
+    const clock = event.occurredAt.slice(11, 16);
+    return event.kind === 'operation' ? eventNames[event.kind] : `${eventNames[event.kind]} ${clock}`;
+}
+
+/**
+ * @description 绘制普通住院版测量、事件、日期和底栏记录
+ * @remarks 常规点独立成系列，降温复测直接关联单个体温点，呼吸和日记录只显示文本。
+ * @param chart 当前绘图页的元素组
+ * @param layout 图面尺寸
+ * @param days 当前页的日期
+ * @param hover 提示显示或隐藏的回调
+ */
+export function drawData(chart: Group, { unit }: ChartLayout, days: ChartDay[], hover: (tip: ChartTip | null) => void) {
+    const gridX = (column: number) => 1 + column * unit;
+    const gridY = (row: number) => 1 + row * unit;
+    const center = (index: number) => gridX(chartGrid.labelWidth + index + .5);
+    const pointOf = (index: number, series: SeriesName, value: number) => ({
+        x: center(index), y: gridY(ordinate(series, value)),
+    });
+    const tip = (element: Element, content: string) => {
+        element.on('mouseover', event => hover({ x: event.offsetX, y: event.offsetY, content }));
+        element.on('mouseout', () => hover(null));
+        return element;
+    };
+    const write = (x: number, row: number, label: string, fill = chartColors.ink, maxWidth?: number) => {
+        if (label) {
+            const element = text({ x, y: gridY(row) }, label, {
+                fill, fontSize: 12, align: 'center', verticalAlign: 'middle',
+                width: maxWidth, overflow: maxWidth ? 'truncate' : undefined,
             });
-            point_ls.push({
-                x: x,
-                y: y_p,
-            });
+            chart.add(maxWidth ? tip(element, label) : element);
+        }
+    };
+    const details = (record: SlotRecord, name: string, value: string, measuredAt = record.measuredAt) => {
+        const timeLine = measuredAt ? `\n实测 ${measuredAt.replace('T', ' ')}` : '';
+        const hour = String(record.hour).padStart(2, '0');
+        return `${name} ${value}\n${record.date} · ${hour}:00${timeLine}`;
+    };
+
+    const flatSlots = days.flatMap(day => day.slots);
+    const pulseSegments = seriesSegments(days, 'pulse');
+    const heartSegments = seriesSegments(days, 'heartRate');
+    // 只有心率、脉搏在同一对时段都有连续线段时，才填充两条线之间的区域。
+    const pulseEdges = new Set(pulseSegments.flatMap(segment => segment.slice(1).map((point, index) => `${segment[index].index}/${point.index}`)));
+    for (const segment of heartSegments) {
+        for (const [index, right] of segment.slice(1).entries()) {
+            const left = segment[index];
+            if (!pulseEdges.has(`${left.index}/${right.index}`) || left.record.pulse === null || right.record.pulse === null) {
+                continue;
+            }
+            const startPulse = left.record.pulse;
+            const endPulse = right.record.pulse;
+            const beginX = center(left.index);
+            const width = center(right.index) - beginX;
+            const interpolate = (begin: number, end: number, ratio: number) => begin + (end - begin) * ratio;
+            for (let offset = 2; offset + 3 < width; offset += 5) {
+                const t1 = offset / width;
+                const t2 = (offset + 3) / width;
+                const at = (t: number) => ({
+                    heart: interpolate(left.value, right.value, t), pulse: interpolate(startPulse, endPulse, t),
+                });
+                const a = at(t1);
+                const b = at(t2);
+                // 按脉搏短绌的区域填线，心率等于或低于脉搏的部分保持空白。
+                if (a.heart > a.pulse && b.heart > b.pulse) {
+                    chart.add(line({ x: beginX + offset, y: gridY(ordinate('pulse', a.pulse)) },
+                        { x: beginX + offset + 3, y: gridY(ordinate('heartRate', b.heart)) },
+                        { stroke: chartColors.red, opacity: .55, lineWidth: .75 }, 1));
+                }
+            }
         }
     }
-    const _polygon = polygon(point_ls, {
-        fill: 'rgba(235, 76, 153, 0.4)',
-        stroke: 'red',
-    });
-    cvs.add(_polygon);
-};
 
-// 绘制物理降温连接线
-// @param cvs - zrender画布实例
-// @param down_ls - 物理降温数据数组（已转换为坐标值）
-// @param ls - 体温数据数组（已转换为坐标值）
-const drawDownBt = (cvs: ZRenderType, down_ls: number[], ls: number[]) => {
-    for (let index = 0; index < down_ls.length; index++) {
-        const val = down_ls[index];
-        if (!val) {
+    for (const series of seriesOrder) {
+        const segments = series === 'pulse' ? pulseSegments : series === 'heartRate' ? heartSegments : seriesSegments(days, series);
+        for (const segment of segments) {
+            for (const [index, previous] of segment.slice(0, -1).entries()) {
+                const next = segment[index + 1];
+                if (series === 'heartRate' && previous.record.pulse === previous.value && next.record.pulse === next.value) {
+                    continue;
+                }
+                chart.add(line(pointOf(previous.index, series, previous.value), pointOf(next.index, series, next.value),
+                    { stroke: seriesColors[series], lineWidth: 1.6 }, 2));
+            }
+            for (const { index, record, value } of segment) {
+                if (series === 'heartRate' && value === record.pulse) {
+                    continue;
+                }
+                const point = pointOf(index, series, value);
+                const temperature = record.temperature;
+                const overlapsTemperature = series === 'pulse' && temperature !== null &&
+                    Math.abs(point.y - pointOf(index, 'temperature', temperature).y) < .01;
+                const isHollow = series === 'heartRate' || overlapsTemperature
+                    || (series === 'temperature' && record.temperatureSite === 'rectal');
+                const marker = series === 'temperature' && record.temperatureSite === 'axillary'
+                    ? cross(point, chartColors.blue, 3.5)
+                    : series === 'temperature' && !record.temperatureSite
+                        ? text(point, '◆', { fill: chartColors.blue, fontSize: 11, align: 'center', verticalAlign: 'middle' }, 5)
+                        : circle(point, overlapsTemperature ? 5.5 : isHollow ? 3.8 : 3.3, {
+                            fill: isHollow ? 'transparent' : seriesColors[series],
+                            stroke: seriesColors[series], lineWidth: isHollow ? 1.5 : 1,
+                        }, overlapsTemperature ? 6 : 4);
+                const name = series === 'temperature' && record.temperatureSite ? temperatureSites[record.temperatureSite] : seriesNames[series];
+                const detail = series === 'temperature' ? `${value.toFixed(1)} ℃`
+                    : series === 'painScore' ? `${value} 分` : `${value} 次/分`;
+                chart.add(tip(marker, details(record, name, detail)));
+            }
+        }
+    }
+
+    let respirationIndex = 0;
+    for (const [index, { record, events }] of flatSlots.entries()) {
+        const x = center(index);
+        if (events.length) {
+            const eventText = events.map(eventLabel);
+            const visible = eventText[0].replace(/ /g, '');
+            const vertical = `${Array.from(visible).join('\n')}${events.length > 1 ? '\n…' : ''}`;
+            chart.add(tip(text({ x, y: gridY(chartGrid.vitalTop + .25) }, vertical, {
+                fill: chartColors.red, fontWeight: 'bold', fontSize: 11, lineHeight: 12, align: 'center',
+            }, 6), eventText.join('\n')));
+        }
+        if (!record) {
             continue;
         }
-        const x = index * c.unit + 6 * c.unit + c.unit / 2;
-        const y = val;
-        const p = {
-            x: x,
-            y: y,
-        } as Point;
-        const _line = line(
-            {
-                x: p.x,
-                y: p.y,
-            },
-            {
-                x: p.x,
-                y: p.y,
-            },
-            {
-                stroke: 'red',
-                lineWidth: 1.5,
-                lineDash: [4, 2],
-            }
-        );
-        // 动画
-        _line
-            .animate('shape', false)
-            .delay(index * 50)
-            .when(50, {
-                x2: p.x,
-                y2: ls[index],
-            })
-            .start();
-        cvs.add(_line);
-    }
-};
-
-// 绘制数据点标志
-// @param cvs - zrender画布实例
-// @param _ls - 数据数组（已转换为坐标值）
-// @param drawFunc - 绘制函数，用于自定义点的样式
-// @returns 数据点坐标数组
-const drawCenterFlag = (
-    cvs: ZRenderType,
-    xList: number[],
-    valueList: number[],
-    drawFunc: Function
-) => {
-    const point_ls = [] as Point[];
-    xList.forEach((val, index) => {
-        if (!val) {
-            return;
+        if (record.interruption || record.note) {
+            const note = [record.interruption ? interruptionNames[record.interruption] : '', record.note].filter(Boolean).join(' ');
+            const shortened = Array.from(note).slice(0, 4).join('');
+            chart.add(tip(text({ x, y: gridY(48.25) }, Array.from(shortened).join('\n'), {
+                fill: record.interruption ? chartColors.red : chartColors.blue,
+                fontSize: 11, lineHeight: 11, align: 'center',
+            }, 6), note));
         }
-        const x = 6 * c.unit + index * c.unit + c.unit / 2;
-        const y = val;
-        const p = {
-            x: x,
-            y: y,
-        } as Point;
-        drawFunc(p, valueList[index]);
-        point_ls.push(p);
-    });
-    return point_ls;
-};
-
-// 绘制数据折线
-// @param cvs - zrender画布实例
-// @param _ls - 数据数组（已转换为坐标值）
-// @param drawFunc - 绘制函数，用于自定义点的样式
-// @param line_color - 线条颜色
-const drawDataLine = (
-    cvs: ZRenderType,
-    xList: number[],
-    valueList: number[],
-    drawFunc: Function,
-    line_color: string
-) => {
-    // 画点
-    const point_ls = drawCenterFlag(cvs, xList, valueList, drawFunc);
-
-    // 画线
-    for (let index = 0; index < point_ls.length - 1; index++) {
-        const p1 = point_ls[index];
-        const p2 = point_ls[index + 1];
-        const _line = line(
-            {
-                x: p1.x,
-                y: p1.y,
-            },
-            {
-                x: p1.x,
-                y: p1.y,
-            },
-            {
-                stroke: line_color,
-                lineWidth: 1.5,
+        if (record.respiration !== null && record.interruption !== 'refused' && record.interruption !== 'away') {
+            // 每页第一条实测呼吸写在上方，缺格不改变交错顺序。
+            write(x, chartGrid.vitalBottom + (respirationIndex % 2 === 0 ? .5 : 1.5),
+                String(record.respiration), chartColors.red);
+            respirationIndex++;
+        }
+        if (record.cooling && record.temperature !== null && !record.interruption
+            && isOnScale('temperature', record.temperature) && isOnScale('temperature', record.cooling.temperature)) {
+            const base = pointOf(index, 'temperature', record.temperature);
+            const followUp = pointOf(index, 'temperature', record.cooling.temperature);
+            chart.add(line(base, followUp, { stroke: chartColors.red, lineWidth: 1.25, lineDash: [3, 3] }, 3));
+            chart.add(tip(circle(followUp, 4.2, { fill: 'transparent', stroke: chartColors.red, lineWidth: 1.5 }, 6),
+                details(record, '降温后复测', `${record.cooling.temperature.toFixed(1)} ℃`, record.cooling.measuredAt)));
+        }
+        for (const series of seriesOrder) {
+            const value = record[series];
+            if (value === null || isOnScale(series, value) || record.interruption) {
+                continue;
             }
-        );
-        // 动画
-        _line
-            .animate('shape', false)
-            .delay(index * 50)
-            .when(50, {
-                x2: p2.x,
-                y2: p2.y,
-            })
-            .start();
-        cvs.add(_line);
+            const above = value > seriesBounds[series][1];
+            const edge = series === 'painScore' ? chartGrid.painTop : above ? chartGrid.vitalTop : chartGrid.vitalBottom;
+            chart.add(tip(text({ x, y: gridY(edge + (above ? .3 : -.3)) }, above ? '↑' : '↓',
+                { fill: seriesColors[series], fontSize: 13, align: 'center', verticalAlign: 'middle' }, 6),
+            details(record, seriesNames[series], `${value}（超出图面刻度）`)));
+        }
     }
-};
+    for (const [index, day] of days.entries()) {
+        if (day.dayInHospital === null) {
+            continue;
+        }
+        const x = gridX(chartGrid.labelWidth + index * 6 + 3);
+        write(x, .5, index === 0 || day.date.endsWith('-01') ? day.date : day.date.slice(5));
+        write(x, 1.5, String(day.dayInHospital));
+        write(x, 2.5, day.afterOperation, chartColors.red);
+        write(x, 3.5, day.afterDelivery);
+        const summary = day.summary;
+        if (summary) {
+            for (const [row, { value }] of summaryRows.entries()) {
+                const content = value(summary);
+                const y = chartGrid.summaryTop + row + .5;
+                if (Array.isArray(content)) {
+                    write(x - unit * 1.5, y, content[0], chartColors.ink, unit * 3 - 6);
+                    write(x + unit * 1.5, y, content[1], chartColors.ink, unit * 3 - 6);
+                } else {
+                    write(x, y, content, chartColors.ink, unit * 6 - 6);
+                }
+            }
+        }
+    }
+}

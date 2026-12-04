@@ -1,151 +1,39 @@
-import * as zr from 'zrender';
+import { Circle, Group, Line, Text, init, type ZRenderType } from 'zrender';
 
-let cvs: zr.ZRenderType;
+export interface Point {
+    x: number;
+    y: number;
+}
+type LineStyle = NonNullable<ConstructorParameters<typeof Line>[0]>['style'];
+type CircleStyle = NonNullable<ConstructorParameters<typeof Circle>[0]>['style'];
+type TextStyle = NonNullable<ConstructorParameters<typeof Text>[0]>['style'];
 
-const tagStyle = {
-    fill: 'white',
-    backgroundColor: 'black',
-    padding: [2, 4],
-    borderRadius: 3,
-    fontSize: 12,
-};
-
-// 初始化画布
-export const initCvs = (dom: HTMLElement): zr.ZRenderType => {
-    let opt = {
-        renderer: 'svg',
-    };
-    cvs = zr.init(dom, opt);
-    return cvs;
-};
-
-// 画线
-export function line(beg: Point, end: Point, style: Record<string, any>) {
-    return new zr.Line({
-        shape: {
-            x1: beg.x,
-            y1: beg.y,
-            x2: end.x,
-            y2: end.y,
-        },
-        style: style,
-    });
+/** @description 初始化独立的 SVG 绘图实例 */
+export function initCvs(dom: HTMLElement, width: number, height: number): ZRenderType {
+    return init(dom, { renderer: 'svg', width, height });
 }
 
-// 画圆
-export function circle(
-    center: Point,
-    r: number,
-    style: Record<string, any>,
-    zLv: number = 2,
-    showText: string = ''
-) {
-    const c = new zr.Circle({
-        shape: {
-            cx: center.x,
-            cy: center.y,
-            r: r,
-        },
-        style: style,
-        zlevel: zLv,
-    });
-    if (showText !== '') {
-        let tooltipText: zr.Text;
-        c.on('mouseover', e => {
-            tooltipText = new zr.Text({
-                style: {
-                    text: showText,
-                    x: e.offsetX - 12,
-                    y: e.offsetY - 20,
-                    ...tagStyle,
-                },
-                zlevel: 100,
-            });
-            cvs.add(tooltipText);
-        });
-        c.on('mouseout', e => {
-            cvs.remove(tooltipText);
-        });
-    }
-    return c;
+/** @description 在两点之间画线 */
+export function line(begin: Point, end: Point, style: LineStyle, z = 0) {
+    return new Line({ shape: { x1: begin.x, y1: begin.y, x2: end.x, y2: end.y }, style, z });
 }
 
-// 写字
-export function text(pos: Point, content: string, style: Record<string, any>, zLv: number = 2) {
-    return new zr.Text({
-        style: {
-            text: content,
-            x: pos.x,
-            y: pos.y,
-            ...style,
-        },
-        zlevel: zLv,
-    });
+/** @description 画圆形标记 */
+export function circle(center: Point, radius: number, style: CircleStyle, z = 4) {
+    return new Circle({ shape: { cx: center.x, cy: center.y, r: radius }, style, z });
 }
 
-// 画叉
-export function cross(
-    center: Point,
-    style: Record<string, any>,
-    lineLength: number = 5,
-    zLv: number = 2,
-    showText: string
-) {
-    const lines = [
-        new zr.Line({
-            shape: {
-                x1: center.x - lineLength,
-                y1: center.y - lineLength,
-                x2: center.x + lineLength,
-                y2: center.y + lineLength,
-            },
-            style: style,
-            zlevel: zLv,
-        }),
-        new zr.Line({
-            shape: {
-                x1: center.x - lineLength,
-                y1: center.y + lineLength,
-                x2: center.x + lineLength,
-                y2: center.y - lineLength,
-            },
-            style: style,
-            zlevel: zLv,
-        }),
-    ];
-    // 指针悬浮
-    lines.forEach(line => {
-        let tooltipText: zr.Text;
-        line.on('mouseover', e => {
-            tooltipText = new zr.Text({
-                style: {
-                    text: showText,
-                    x: e.offsetX - 12,
-                    y: e.offsetY - 20,
-                    ...tagStyle,
-                },
-                zlevel: 100,
-            });
-            cvs.add(tooltipText);
-        });
-        line.on('mouseout', e => {
-            cvs.remove(tooltipText);
-        });
-    });
-    return lines;
+/** @description 在给定坐标书写文字 */
+export function text(pos: Point, content: string, style: TextStyle = {}, z = 2) {
+    return new Text({ style: { x: pos.x, y: pos.y, text: content, ...style }, z });
 }
 
-// 画区域
-export function polygon(point_ls: Point[], style: Record<string, any>, zLv: number = 2) {
-    const points = [] as number[][];
-    point_ls.forEach(p => {
-        points.push([p.x, p.y]);
-    });
-    return new zr.Polygon({
-        shape: {
-            points: points,
-        },
-        style: style,
-        zlevel: zLv,
-    });
+/** @description 画叉形标记 */
+export function cross(center: Point, stroke: string, size: number) {
+    const { x, y } = center;
+    const group = new Group();
+    const style = { stroke, lineWidth: 1.7 };
+    group.add(line({ x: x - size, y: y - size }, { x: x + size, y: y + size }, style, 5));
+    group.add(line({ x: x - size, y: y + size }, { x: x + size, y: y - size }, style, 5));
+    return group;
 }

@@ -1,37 +1,19 @@
 import { fileURLToPath, URL } from 'node:url';
-
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-// 为解决 顶层await问题
-import topLevelAwait from 'vite-plugin-top-level-await';
+
+const base = '/bts/';
+const proxy = {
+    [`${base}api`]: {
+        target: `http://127.0.0.1:${process.env.BTS_API_PORT ?? '8081'}`,
+        rewrite: (path: string) => path.slice(base.length - 1),
+    },
+};
 
 export default defineConfig({
-    base: '/bts/',
-    build: {
-        outDir: '../doc/bts',
-    },
-    resolve: {
-        alias: {
-            '@': fileURLToPath(new URL('./src', import.meta.url)),
-        },
-    },
-    server: {
-        open: true,
-        port: 8080,
-        proxy: {
-            '^/dev': {
-                target: 'http://192.168.12.86:7070/',
-                changeOrigin: true,
-                rewrite: path => path.replace(/^dev/, ''),
-            },
-        },
-    },
-    plugins: [
-        vue(),
-        // 为解决 顶层await问题
-        topLevelAwait({
-            promiseExportName: '__tla',
-            promiseImportName: i => `__tla_${i}`,
-        }),
-    ],
+    base,
+    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    server: { host: '127.0.0.1', port: 8080, proxy },
+    preview: { host: '127.0.0.1', proxy },
+    plugins: [vue()],
 });
