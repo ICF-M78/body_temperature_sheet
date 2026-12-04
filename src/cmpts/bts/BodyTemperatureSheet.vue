@@ -5,9 +5,17 @@
             <div v-if="activeTip" class="chart-tip" :style="tipStyle" role="tooltip">{{ activeTip.content }}</div>
         </div>
         <figcaption class="legend">
-            <span class="blue">× 腋温　● 口温　○ 肛温　◆ 部位未注明</span>
-            <span class="red">● 脉搏　○ 心率 / 降温复测</span>
-            <span>● 疼痛　↑ ↓ 超出刻度</span>
+            <h3>说明</h3>
+            <ul>
+                <li><span class="red" aria-hidden="true">●</span>脉搏</li>
+                <li><span class="blue" aria-hidden="true">×</span>腋温</li>
+                <li><span class="blue" aria-hidden="true">●</span>口温</li>
+                <li><span class="blue" aria-hidden="true">○</span>肛温</li>
+                <li><span class="blue" aria-hidden="true">◆</span>部位未注明</li>
+                <li><span class="red" aria-hidden="true">○</span>心率 / 降温复测</li>
+                <li><span aria-hidden="true">●</span>疼痛</li>
+                <li><span aria-hidden="true">↑↓</span>超出刻度</li>
+            </ul>
         </figcaption>
     </figure>
 </template>
@@ -83,7 +91,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.chart { margin: 0; overflow-x: auto; }
+.chart { display: grid; grid-template-columns: minmax(850px, 1fr) max-content; gap: 16px; align-items: start; margin: 0; overflow-x: auto; }
 .chart-frame { position: relative; min-width: 850px; }
 .chart-surface { width: 100%; }
 .chart-tip {
@@ -99,7 +107,15 @@ onBeforeUnmount(() => {
     white-space: pre-line;
     pointer-events: none;
 }
-.legend { display: flex; flex-wrap: wrap; gap: .45rem 1.2rem; margin-top: 1rem; font-size: .81rem; }
+.legend { padding: 12px 4px 0 0; font-size: .81rem; color: #202c38; }
+.legend h3 { margin: 0 0 .5rem; font-size: .9rem; }
+.legend ul { display: flex; flex-direction: column; gap: .34rem .85rem; margin: 0; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: baseline; white-space: nowrap; }
+.legend li span { width: 1.6em; font-weight: 700; text-align: center; margin-right: .25em; }
 .blue { color: #1456b8; }
 .red { color: #b52638; }
+@media (max-width: 1040px) {
+    .chart { display: block; }
+    .legend ul { flex-direction: row; flex-wrap: wrap; }
+}
 </style>

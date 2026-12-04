@@ -80,10 +80,11 @@ export function drawBase(chart: Group, { unit }: ChartLayout) {
         appendLine(column, edge || dayBoundary ? 0 : halfDay ? 4 : 5, column, edge || dayBoundary ? rowCount : summaryTop, color);
     }
     for (const [index, name] of ['日期', '住院天数', '术后天数', '产后天数'].entries()) {
-        label(.65, index + .5, name);
+        label(labelWidth / 2, index + .5, name, chartColors.ink, 'center');
     }
-    label(.65, 5, '时间');
-    label(.65, 8.5, '疼痛评分');
+    label(labelWidth / 2, 5, '时间', chartColors.ink, 'center');
+    label(2.75, 7.65, '疼痛', chartColors.ink, 'center');
+    label(2.75, 9.15, '评分', chartColors.ink, 'center');
     for (const value of [0, 2, 4, 6, 8, 10]) {
         label(6.35, vitalTop - value / 2, String(value), chartColors.black, 'center');
     }
@@ -105,7 +106,7 @@ export function drawBase(chart: Group, { unit }: ChartLayout) {
         // 血压栏一天分上午、下午两半，缺测的一半留空。
         appendLine(column + 3, summaryTop, column + 3, summaryTop + 1, chartColors.grid);
         for (const [index, hour] of chartHours.entries()) {
-            label(column + index + .5, 5.5, String(hour).padStart(2, '0'),
+            label(column + index + .5, 5.5, String(hour),
                 [2, 18, 22].includes(hour) ? chartColors.red : chartColors.ink, 'center');
         }
     }

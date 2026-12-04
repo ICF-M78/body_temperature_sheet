@@ -1,4 +1,4 @@
-import type { Element, Group } from 'zrender';
+import { Group, Polygon, type Element } from 'zrender';
 import type { HospitalEvent, SlotRecord, TemperatureSite } from '../../../../shared/temperature-sheet';
 import { chartColors, chartGrid, type ChartLayout, summaryRows } from '../draw-base';
 import { circle, cross, line, text, type Point } from '../draw-tools';
@@ -32,10 +32,34 @@ function ordinate(series: SeriesName, value: number) {
     return low - position * (low - high);
 }
 
-/** @description 格式化住院事件的图面文本 */
-function eventLabel(event: HospitalEvent) {
+const chineseDigits = '零一二三四五六七八九';
+
+function chineseNumber(value: number) {
+    const tens = Math.floor(value / 10);
+    const units = value % 10;
+    if (!tens) {
+        return chineseDigits[units];
+    }
+    const prefix = tens === 1 ? '' : chineseDigits[tens];
+    const suffix = units === 0 ? '' : chineseDigits[units];
+    return prefix + '十' + suffix;
+}
+
+/** @description 竖排文字使用中文时分，悬浮提示保留原始时钟格式 */
+function eventDescription(event: HospitalEvent) {
+    const name = eventNames[event.kind];
+    if (event.kind === 'operation') {
+        return { label: name, tooltip: name };
+    }
     const clock = event.occurredAt.slice(11, 16);
-    return event.kind === 'operation' ? eventNames[event.kind] : `${eventNames[event.kind]} ${clock}`;
+    const tooltip = name + ' ' + clock;
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clock)) {
+        return { label: name, tooltip };
+    }
+    const [hour, minute] = clock.split(':').map(Number);
+    const minutePrefix = minute > 0 && minute < 10 ? '零' : '';
+    const label = name + '︱' + chineseNumber(hour) + '时' + minutePrefix + chineseNumber(minute) + '分';
+    return { label, tooltip };
 }
 
 /**
@@ -86,24 +110,36 @@ export function drawData(chart: Group, { unit }: ChartLayout, days: ChartDay[], 
             }
             const startPulse = left.record.pulse;
             const endPulse = right.record.pulse;
-            const beginX = center(left.index);
-            const width = center(right.index) - beginX;
-            const interpolate = (begin: number, end: number, ratio: number) => begin + (end - begin) * ratio;
-            for (let offset = 2; offset + 3 < width; offset += 5) {
-                const t1 = offset / width;
-                const t2 = (offset + 3) / width;
-                const at = (t: number) => ({
-                    heart: interpolate(left.value, right.value, t), pulse: interpolate(startPulse, endPulse, t),
-                });
-                const a = at(t1);
-                const b = at(t2);
-                // 按脉搏短绌的区域填线，心率等于或低于脉搏的部分保持空白。
-                if (a.heart > a.pulse && b.heart > b.pulse) {
-                    chart.add(line({ x: beginX + offset, y: gridY(ordinate('pulse', a.pulse)) },
-                        { x: beginX + offset + 3, y: gridY(ordinate('heartRate', b.heart)) },
-                        { stroke: chartColors.red, opacity: .55, lineWidth: .75 }, 1));
-                }
+            const leftDeficit = left.value - startPulse;
+            const rightDeficit = right.value - endPulse;
+            if (leftDeficit <= 0 && rightDeficit <= 0) {
+                continue;
             }
+            // 两线相交时截取心率高于脉搏的一侧，避免把反向差值也填色。
+            const crossing = leftDeficit / (leftDeficit - rightDeficit);
+            const start = leftDeficit < 0 ? crossing : 0;
+            const end = rightDeficit < 0 ? crossing : 1;
+            const interpolate = (a: Point, b: Point, t: number) => [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
+            const heartLeft = pointOf(left.index, 'heartRate', left.value);
+            const heartRight = pointOf(right.index, 'heartRate', right.value);
+            const pulseLeft = pointOf(left.index, 'pulse', startPulse);
+            const pulseRight = pointOf(right.index, 'pulse', endPulse);
+            const points = [
+                interpolate(heartLeft, heartRight, start), interpolate(heartLeft, heartRight, end),
+                interpolate(pulseLeft, pulseRight, end), interpolate(pulseLeft, pulseRight, start),
+            ];
+            const minX = Math.min(...points.map(point => point[0]));
+            const maxX = Math.max(...points.map(point => point[0]));
+            const minY = Math.min(...points.map(point => point[1]));
+            const maxY = Math.max(...points.map(point => point[1]));
+            const hatching = new Group();
+            hatching.setClipPath(new Polygon({ shape: { points } }));
+            // 全页共用 x + y = 常数的 45° 线族，间距固定，跨线段接缝也能对齐。
+            for (let diagonal = Math.ceil((minX + minY) / 8) * 8; diagonal <= maxX + maxY; diagonal += 8) {
+                hatching.add(line({ x: minX, y: diagonal - minX }, { x: maxX, y: diagonal - maxX },
+                    { stroke: chartColors.red, opacity: .55, lineWidth: .75 }, 1));
+            }
+            chart.add(hatching);
         }
     }
 
@@ -148,12 +184,11 @@ export function drawData(chart: Group, { unit }: ChartLayout, days: ChartDay[], 
     for (const [index, { record, events }] of flatSlots.entries()) {
         const x = center(index);
         if (events.length) {
-            const eventText = events.map(eventLabel);
-            const visible = eventText[0].replace(/ /g, '');
-            const vertical = `${Array.from(visible).join('\n')}${events.length > 1 ? '\n…' : ''}`;
+            const descriptions = events.map(eventDescription);
+            const vertical = `${Array.from(descriptions[0].label).join('\n')}${events.length > 1 ? '\n…' : ''}`;
             chart.add(tip(text({ x, y: gridY(chartGrid.vitalTop + .25) }, vertical, {
                 fill: chartColors.red, fontWeight: 'bold', fontSize: 11, lineHeight: 12, align: 'center',
-            }, 6), eventText.join('\n')));
+            }, 6), descriptions.map(description => description.tooltip).join('\n')));
         }
         if (!record) {
             continue;

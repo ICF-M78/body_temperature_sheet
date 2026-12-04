@@ -3,7 +3,7 @@
         <header class="page-header">
             <div>
                 <h1>住院体温单</h1>
-                <p v-if="isDemo" class="demo-note">演示数据 · 可查询 DEMO-001 或 DEMO-002</p>
+                <p v-if="isDemo" class="demo-note">演示数据 · 可查询 DEMO-001、DEMO-002 或 DEMO-003</p>
             </div>
             <form class="lookup" @submit.prevent="search">
                 <label for="admission-no">住院号</label>
@@ -18,20 +18,6 @@
         <section v-else-if="!sheet" class="state" role="status">输入住院号，查看该次住院的体温单。</section>
 
         <section v-if="sheet" class="record" aria-label="住院体温单">
-            <header class="record-header">
-                <div class="patient-title">
-                    <h2>{{ sheet.stay.patientName }}</h2>
-                    <span class="number">{{ sheet.stay.admissionNo }}</span>
-                </div>
-                <dl class="patient">
-                    <div><dt>性别</dt><dd>{{ sheet.stay.sex ?? '—' }}</dd></div>
-                    <div><dt>年龄</dt><dd>{{ sheet.stay.age ?? '—' }}</dd></div>
-                    <div><dt>科别</dt><dd>{{ sheet.stay.department ?? '—' }}</dd></div>
-                    <div><dt>床号</dt><dd>{{ sheet.stay.bedNo ?? '—' }}</dd></div>
-                    <div><dt>入院日期</dt><dd>{{ sheet.stay.admittedOn }}</dd></div>
-                    <div v-if="sheet.stay.dischargedOn"><dt>出院日期</dt><dd>{{ sheet.stay.dischargedOn }}</dd></div>
-                </dl>
-            </header>
             <nav class="pagination" aria-label="体温单周页">
                 <div class="range" aria-live="polite">{{ rangeLabel }}</div>
                 <div class="pager">
@@ -40,6 +26,19 @@
                     <button type="button" :disabled="page >= pageCount" @click="page++">下一页</button>
                 </div>
             </nav>
+            <header class="record-header">
+                <h2 class="form-title">{{ formTitle }}</h2>
+                <dl class="patient">
+                    <div class="patient-department"><dt>科别</dt><dd>{{ sheet.stay.department ?? '—' }}</dd></div>
+                    <div><dt>姓名</dt><dd>{{ sheet.stay.patientName }}</dd></div>
+                    <div><dt>性别</dt><dd>{{ sheet.stay.sex ?? '—' }}</dd></div>
+                    <div><dt>年龄</dt><dd>{{ sheet.stay.age ?? '—' }}</dd></div>
+                    <div><dt>床号</dt><dd>{{ sheet.stay.bedNo ?? '—' }}</dd></div>
+                    <div><dt>入院日期</dt><dd>{{ admissionDate }}</dd></div>
+                    <div><dt>住院号</dt><dd>{{ sheet.stay.admissionNo }}</dd></div>
+                    <div v-if="sheet.stay.dischargedOn"><dt>出院日期</dt><dd>{{ sheet.stay.dischargedOn }}</dd></div>
+                </dl>
+            </header>
             <BodyTemperatureSheet :days="week" />
         </section>
     </main>
@@ -52,6 +51,7 @@ import BodyTemperatureSheet from '@/cmpts/bts/BodyTemperatureSheet.vue';
 import { countChartPages, makeChartWeek } from '@/cmpts/bts/chart-model';
 
 const isDemo = import.meta.env.MODE === 'demo';
+const formTitle = import.meta.env.VITE_BTS_INSTITUTION_NAME?.trim() || (isDemo ? '演示医院' : '住院体温单');
 const admissionNo = ref(isDemo ? 'DEMO-001' : '');
 const loading = ref(false);
 const errorMessage = ref('');
@@ -61,6 +61,14 @@ let controller: AbortController | undefined;
 
 const pageCount = computed(() => sheet.value ? countChartPages(sheet.value) : 0);
 const week = computed(() => sheet.value ? makeChartWeek(sheet.value, page.value) : []);
+const admissionDate = computed(() => {
+    if (!sheet.value) {
+        return '';
+    }
+    const { stay, events } = sheet.value;
+    const admission = events.find(event => event.kind === 'admission' && event.occurredAt.slice(0, 10) === stay.admittedOn);
+    return admission ? admission.occurredAt.slice(0, 19).replace('T', ' ') : stay.admittedOn;
+});
 const rangeLabel = computed(() => {
     const dates = week.value.filter(day => day.dayInHospital !== null).map(day => day.date);
     return dates.length > 1 ? `${dates[0]} 至 ${dates[dates.length - 1]}` : dates[0] ?? '';
@@ -108,7 +116,6 @@ onBeforeUnmount(() => controller?.abort());
 .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem 2rem; margin-bottom: 22px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.55rem, 3vw, 2rem); letter-spacing: .015em; font-weight: 730; }
-h2 { font-size: 1.22rem; }
 .demo-note { margin-top: 5px; color: #4f647a; font-size: .83rem; }
 .lookup { display: flex; align-items: center; gap: 9px; max-width: 100%; }
 .lookup label { font-size: .86rem; font-weight: 650; white-space: nowrap; }
@@ -123,14 +130,15 @@ button:disabled { opacity: .5; cursor: default; }
 .record { padding: 19px clamp(12px, 2vw, 23px) 20px; }
 .state { padding: 25px; color: #4f647a; }
 .error { color: #9b2434; }
-.record-header { border-bottom: 1px solid #dce5ee; padding-bottom: 14px; }
-.patient-title { display: flex; align-items: baseline; gap: 11px; }
-.number { font-size: .83rem; color: #4f647a; }
-.patient { display: flex; flex-wrap: wrap; gap: 6px 23px; margin: 9px 0 0; font-size: .86rem; }
-.patient div { display: flex; gap: 7px; }
-dt { color: #4f647a; }
-dd { margin: 0; }
-.pagination { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; padding-block: 13px; }
+.record-header { color: #202c38; padding: 10px 2px 12px; }
+.form-title { text-align: center; font: 700 clamp(1.6rem, 3vw, 2.25rem) / 1.25 "Songti SC", SimSun, serif; }
+.patient { display: flex; flex-wrap: wrap; gap: 5px 20px; margin: 11px 0 0; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.patient div { display: flex; align-items: baseline; }
+.patient-department { flex-basis: 100%; }
+dt { flex-shrink: 0; }
+dt::after { content: '：'; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; padding-bottom: 13px; border-bottom: 1px solid #dce5ee; }
 .range { font-size: .89rem; font-weight: 650; }
 .pager { display: flex; align-items: center; gap: 9px; font-size: .82rem; font-variant-numeric: tabular-nums; }
 .pager button { padding: 5px 9px; }
