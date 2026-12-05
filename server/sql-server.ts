@@ -1,5 +1,11 @@
 import sql from 'mssql';
-import type { DailySummary, HospitalEvent, HospitalStay, SlotRecord, TemperatureSheetData } from '../shared/temperature-sheet.ts';
+import type {
+    DailySummary,
+    HospitalEvent,
+    HospitalStay,
+    SlotRecord,
+    TemperatureSheetData,
+} from '../shared/temperature-sheet.ts';
 
 interface SlotRow extends Omit<SlotRecord, 'cooling'> {
     coolingTemperature: number | null;
@@ -17,10 +23,16 @@ export async function connectSqlServer() {
         throw new Error('BTS_SQL_PORT 必须是有效的 TCP 端口');
     }
     return new sql.ConnectionPool({
-        server: BTS_SQL_HOST, database: BTS_SQL_DATABASE,
-        user: BTS_SQL_USER, password: BTS_SQL_PASSWORD, port,
+        server: BTS_SQL_HOST,
+        database: BTS_SQL_DATABASE,
+        user: BTS_SQL_USER,
+        password: BTS_SQL_PASSWORD,
+        port,
         pool: { max: 6, min: 0 },
-        options: { encrypt: true, trustServerCertificate: process.env.BTS_SQL_TRUST_CERTIFICATE === 'true' },
+        options: {
+            encrypt: true,
+            trustServerCertificate: process.env.BTS_SQL_TRUST_CERTIFICATE === 'true',
+        },
     }).connect();
 }
 
@@ -32,8 +44,12 @@ export async function connectSqlServer() {
  * @returns 体温单记录或 null
  * @throws SQL Server 查询失败时抛出驱动错误
  */
-export async function findSheet(pool: sql.ConnectionPool, admissionNo: string): Promise<TemperatureSheetData | null> {
-    const { recordset } = await pool.request().input('admissionNo', sql.NVarChar(50), admissionNo).query<HospitalStay & { id: number }>(`
+export async function findSheet(
+    pool: sql.ConnectionPool,
+    admissionNo: string
+): Promise<TemperatureSheetData | null> {
+    const { recordset } = await pool.request().input('admissionNo', sql.NVarChar(50), admissionNo)
+        .query<HospitalStay & { id: number }>(`
         SELECT id, admission_no AS admissionNo, patient_name AS patientName, sex, age, department, bed_no AS bedNo,
             CONVERT(char(10), admitted_on, 23) AS admittedOn, CONVERT(char(10), discharged_on, 23) AS dischargedOn
         FROM bts.stays
@@ -76,7 +92,11 @@ export async function findSheet(pool: sql.ConnectionPool, admissionNo: string): 
     return {
         stay,
         measurements: measurements.recordset.map(({ coolingTemperature, cooledAt, ...slot }) => ({
-            ...slot, cooling: coolingTemperature === null ? null : { temperature: coolingTemperature, measuredAt: cooledAt },
+            ...slot,
+            cooling:
+                coolingTemperature === null
+                    ? null
+                    : { temperature: coolingTemperature, measuredAt: cooledAt },
         })),
         events: events.recordset,
         summaries: summaries.recordset,

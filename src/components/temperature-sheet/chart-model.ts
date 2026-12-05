@@ -1,5 +1,10 @@
 import { chartHours } from '../../../shared/temperature-sheet.ts';
-import type { DailySummary, HospitalEvent, SlotRecord, TemperatureSheetData } from '../../../shared/temperature-sheet.ts';
+import type {
+    DailySummary,
+    HospitalEvent,
+    SlotRecord,
+    TemperatureSheetData,
+} from '../../../shared/temperature-sheet.ts';
 
 export const daysPerPage = 7;
 const millisecondsPerDay = 86_400_000;
@@ -30,7 +35,7 @@ export function lastChartDate(sheet: TemperatureSheetData): string {
     }
     return [sheet.measurements, sheet.events, sheet.summaries]
         .flatMap(records => records.map(record => record.date))
-        .reduce((latest, date) => date > latest ? date : latest, sheet.stay.admittedOn);
+        .reduce((latest, date) => (date > latest ? date : latest), sheet.stay.admittedOn);
 }
 
 /** @description 计算体温单总页数 */
@@ -42,7 +47,8 @@ export function countChartPages(sheet: TemperatureSheetData): number {
 /** @description 计算事件次日起的第 1～14 天，重叠时先写较晚的手术 */
 function daysAfter(date: string, events: HospitalEvent[]): string {
     const day = dayNumber(date);
-    return events.map(event => day - dayNumber(event.occurredAt.slice(0, 10)))
+    return events
+        .map(event => day - dayNumber(event.occurredAt.slice(0, 10)))
         .filter(days => days >= 1 && days <= 14)
         .sort((a, b) => a - b)
         .join('/');
@@ -86,11 +92,11 @@ export function makeChartWeek(sheet: TemperatureSheetData, page: number): ChartD
             dayInHospital: withinStay ? offset + 1 : null,
             afterOperation: withinStay ? daysAfter(date, surgeries) : '',
             afterDelivery: withinStay ? daysAfter(date, deliveries) : '',
-            summary: withinStay ? summaries.get(date) ?? null : null,
+            summary: withinStay ? (summaries.get(date) ?? null) : null,
             slots: chartHours.map(hour => ({
                 hour,
-                record: withinStay ? records.get(`${date}/${hour}`) ?? null : null,
-                events: withinStay ? eventsBySlot.get(`${date}/${hour}`) ?? [] : [],
+                record: withinStay ? (records.get(`${date}/${hour}`) ?? null) : null,
+                events: withinStay ? (eventsBySlot.get(`${date}/${hour}`) ?? []) : [],
             })),
         };
     });
@@ -124,8 +130,10 @@ export function seriesSegments(days: ChartDay[], series: SeriesName): ReadingPoi
         if (!record) {
             continue;
         }
-        const interrupted = record.interruption === 'refused' || record.interruption === 'away'
-            || (record.interruption === 'unmeasurable' && series !== 'painScore');
+        const interrupted =
+            record.interruption === 'refused' ||
+            record.interruption === 'away' ||
+            (record.interruption === 'unmeasurable' && series !== 'painScore');
         const value = record[series];
         if (interrupted || (value !== null && !isOnScale(series, value))) {
             current = [];

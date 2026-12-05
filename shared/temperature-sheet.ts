@@ -4,8 +4,14 @@ export type ChartHour = (typeof chartHours)[number];
 export type TemperatureSite = 'axillary' | 'oral' | 'rectal';
 export type Interruption = 'refused' | 'away' | 'unmeasurable';
 export type HospitalEventKind =
-    | 'admission' | 'transfer_in' | 'transfer_out' | 'operation'
-    | 'delivery' | 'discharge' | 'death' | 'return';
+    | 'admission'
+    | 'transfer_in'
+    | 'transfer_out'
+    | 'operation'
+    | 'delivery'
+    | 'discharge'
+    | 'death'
+    | 'return';
 
 export interface HospitalStay {
     admissionNo: string;

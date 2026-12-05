@@ -10,14 +10,18 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 /** @description 发送禁止缓存的 JSON 响应 */
 function json(response: ServerResponse, status: number, data: unknown) {
-    response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.writeHead(status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+    });
     response.end(JSON.stringify(data));
 }
 
 let closeDataSource = async () => {};
 let lookup: (admissionNo: string) => Promise<TemperatureSheetData | null>;
 if (demo) {
-    lookup = async admissionNo => demoSheets.find(sheet => sheet.stay.admissionNo === admissionNo) ?? null;
+    lookup = async admissionNo =>
+        demoSheets.find(sheet => sheet.stay.admissionNo === admissionNo) ?? null;
 } else {
     const { connectSqlServer, findSheet } = await import('./sql-server.ts');
     const pool = await connectSqlServer();
@@ -55,9 +59,15 @@ const server = createServer(async (request, response) => {
     }
 });
 
-server.listen(port, '127.0.0.1', () => console.log(`体温单 API 使用${demo ? '演示数据' : ' SQL Server'}，端口 ${port}`));
+server.listen(port, '127.0.0.1', () =>
+    console.log(`体温单 API 使用${demo ? '演示数据' : ' SQL Server'}，端口 ${port}`)
+);
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => server.close(() => {
-        void closeDataSource().catch(() => { process.exitCode = 1; });
-    }));
+    process.once(signal, () =>
+        server.close(() => {
+            void closeDataSource().catch(() => {
+                process.exitCode = 1;
+            });
+        })
+    );
 }

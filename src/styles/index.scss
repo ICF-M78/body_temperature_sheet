@@ -1,9 +1,17 @@
 :root {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-family:
+        -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
     color: #243241;
     background: #f1f5fa;
     color-scheme: light;
 }
-* { box-sizing: border-box; }
-body { margin: 0; }
-button, input { font: inherit; }
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+}
+button,
+input {
+    font: inherit;
+}

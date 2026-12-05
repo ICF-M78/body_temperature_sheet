@@ -14,9 +14,25 @@ export const chartColors = {
 };
 
 export const summaryRows = [
-    { label: '血压 mmHg', value: (day: DailySummary) => [day.morningBloodPressure ?? '', day.afternoonBloodPressure ?? ''] },
+    {
+        label: '血压 mmHg',
+        value: (day: DailySummary) => [
+            day.morningBloodPressure ?? '',
+            day.afternoonBloodPressure ?? '',
+        ],
+    },
     { label: '大便次数', value: (day: DailySummary) => day.stool ?? '' },
-    { label: '小便 次 / ml', value: (day: DailySummary) => [day.urinationCount === null ? null : `${day.urinationCount} 次`, day.urineMl === null ? null : `${day.urineMl} ml`, day.urineNote].filter(value => value !== null).join(' ') },
+    {
+        label: '小便 次 / ml',
+        value: (day: DailySummary) =>
+            [
+                day.urinationCount === null ? null : `${day.urinationCount} 次`,
+                day.urineMl === null ? null : `${day.urineMl} ml`,
+                day.urineNote,
+            ]
+                .filter(value => value !== null)
+                .join(' '),
+    },
     { label: '入量 ml', value: (day: DailySummary) => day.intakeMl?.toString() ?? '' },
     { label: '出量 ml', value: (day: DailySummary) => day.outputMl?.toString() ?? '' },
     { label: '体重 kg', value: (day: DailySummary) => day.weightKg?.toString() ?? '' },
@@ -52,11 +68,31 @@ export function drawBase(chart: Group, { unit }: ChartLayout) {
     const x = (column: number) => 1 + column * unit;
     const y = (row: number) => 1 + row * unit;
     const { labelWidth, colCount, rowCount, vitalTop, vitalBottom, summaryTop } = chartGrid;
-    const appendLine = (x1: number, y1: number, x2: number, y2: number, stroke: string, lineWidth = 1) => {
+    const appendLine = (
+        x1: number,
+        y1: number,
+        x2: number,
+        y2: number,
+        stroke: string,
+        lineWidth = 1
+    ) => {
         chart.add(line({ x: x(x1), y: y(y1) }, { x: x(x2), y: y(y2) }, { stroke, lineWidth }));
     };
-    const label = (column: number, row: number, content: string, fill = chartColors.ink, align: 'left' | 'center' = 'left') => {
-        chart.add(text({ x: x(column), y: y(row) }, content, { fill, fontSize: 12, align, verticalAlign: 'middle' }));
+    const label = (
+        column: number,
+        row: number,
+        content: string,
+        fill = chartColors.ink,
+        align: 'left' | 'center' = 'left'
+    ) => {
+        chart.add(
+            text({ x: x(column), y: y(row) }, content, {
+                fill,
+                fontSize: 12,
+                align,
+                verticalAlign: 'middle',
+            })
+        );
     };
     for (let row = 0; row <= rowCount; row++) {
         if (row === vitalBottom + 1) {
@@ -65,8 +101,15 @@ export function drawBase(chart: Group, { unit }: ChartLayout) {
         const isVitalGrid = row > vitalTop && row < vitalBottom;
         const isMajor = isVitalGrid && (row - vitalTop) % 5 === 0;
         const is37 = row === vitalBottom - (37 - 34) * 5;
-        const color = is37 ? chartColors.red : isVitalGrid && !isMajor ? chartColors.grid : chartColors.guide;
-        const start = isVitalGrid || (row > chartGrid.painTop && row < vitalTop) || row === 5 ? labelWidth : 0;
+        const color = is37
+            ? chartColors.red
+            : isVitalGrid && !isMajor
+              ? chartColors.grid
+              : chartColors.guide;
+        const start =
+            isVitalGrid || (row > chartGrid.painTop && row < vitalTop) || row === 5
+                ? labelWidth
+                : 0;
         appendLine(start, row, colCount, row, color, is37 ? 1.3 : 1);
     }
     for (let column = 0; column <= colCount; column++) {
@@ -77,10 +120,16 @@ export function drawBase(chart: Group, { unit }: ChartLayout) {
         const halfDay = column >= labelWidth && (column - labelWidth) % 3 === 0;
         const edge = column === 0 || column === colCount || column === labelWidth;
         const color = edge ? chartColors.guide : dayBoundary ? chartColors.red : chartColors.grid;
-        appendLine(column, edge || dayBoundary ? 0 : halfDay ? 4 : 5, column, edge || dayBoundary ? rowCount : summaryTop, color);
+        appendLine(
+            column,
+            edge || dayBoundary ? 0 : halfDay ? 4 : 5,
+            column,
+            edge || dayBoundary ? rowCount : summaryTop,
+            color
+        );
     }
     for (const [index, name] of ['日期', '住院天数', '术后天数', '产后天数'].entries()) {
-        label(labelWidth / 2, index + .5, name, chartColors.ink, 'center');
+        label(labelWidth / 2, index + 0.5, name, chartColors.ink, 'center');
     }
     label(labelWidth / 2, 5, '时间', chartColors.ink, 'center');
     label(2.75, 7.65, '疼痛', chartColors.ink, 'center');
@@ -91,13 +140,13 @@ export function drawBase(chart: Group, { unit }: ChartLayout) {
     label(1.55, 12.2, '脉搏/心率', chartColors.red, 'center');
     label(5, 12.2, '体温', chartColors.blue, 'center');
     for (let step = 0; step <= 8; step++) {
-        const row = vitalTop + step * 5 + (step === 0 ? .35 : step === 8 ? -.35 : 0);
+        const row = vitalTop + step * 5 + (step === 0 ? 0.35 : step === 8 ? -0.35 : 0);
         label(1.55, row, String(180 - step * 20), chartColors.red, 'center');
         label(5, row, `${42 - step}℃`, chartColors.blue, 'center');
     }
-    label(.65, 52, '呼吸 次/分');
+    label(0.65, 52, '呼吸 次/分');
     for (const [index, dayLabel] of summaryRows.entries()) {
-        label(.65, summaryTop + index + .5, dayLabel.label);
+        label(0.65, summaryTop + index + 0.5, dayLabel.label);
     }
     for (let day = 0; day < daysPerPage; day++) {
         const column = labelWidth + day * chartHours.length;
@@ -106,8 +155,13 @@ export function drawBase(chart: Group, { unit }: ChartLayout) {
         // 血压栏一天分上午、下午两半，缺测的一半留空。
         appendLine(column + 3, summaryTop, column + 3, summaryTop + 1, chartColors.grid);
         for (const [index, hour] of chartHours.entries()) {
-            label(column + index + .5, 5.5, String(hour),
-                [2, 18, 22].includes(hour) ? chartColors.red : chartColors.ink, 'center');
+            label(
+                column + index + 0.5,
+                5.5,
+                String(hour),
+                [2, 18, 22].includes(hour) ? chartColors.red : chartColors.ink,
+                'center'
+            );
         }
     }
 }

@@ -2,25 +2,24 @@
 
 一个开源的普通住院体温单 Web 项目。输入住院号后，可按周查看体温、脉搏、心率、疼痛评分和呼吸记录，以及住院事件和底部日记录。提供固定样例演示和 SQL Server 查询两种运行方式。
 
-`codex/rewrite` 是当前开发分支。页面使用 Vue 3、TypeScript、Vite 和 ZRender，查询服务使用 Node.js 和 SQL Server。浏览器通过只读 API 获取本项目的数据，HIS 数据解析留到后续。
+`master` 提供当前可运行版本，`codex/rewrite` 用于后续开发。页面使用 Vue 3、TypeScript、Vite 和 ZRender，查询服务使用 Node.js 和 SQL Server。浏览器通过只读 API 获取本项目的数据，HIS 数据解析留到后续。
 
 ## 一、运行演示
 
 需要 **Node.js 22.18 或更高版本**和 pnpm。本轮开发在 Node.js 22.20.0、pnpm 11.18.0 下验证。首次获取项目时执行以下命令。
 
 ```bash
-git clone --branch codex/rewrite https://github.com/ICF-M78/body_temperature_sheet.git
+git clone --branch master https://github.com/ICF-M78/body_temperature_sheet.git
 cd body_temperature_sheet
 pnpm install --frozen-lockfile
 pnpm demo
 ```
 
-打开 [http://127.0.0.1:8080/bts/](http://127.0.0.1:8080/bts/)，用以下住院号查询。三份样例均为固定的人工构造数据。
+打开 [http://127.0.0.1:8080/bts/](http://127.0.0.1:8080/bts/)，用以下住院号查询。两份样例均为固定的人工构造数据，开发和演示模式默认填入 `DEMO-001`。
 
 | 住院号 | 可核对的内容 |
 | --- | --- |
-| `DEMO-001` | 稀疏记录、缺测、拒测、降温复测、术后天数和跨月分页 |
-| `DEMO-002` | 连续 14 天、每天 6 个时段，共 84 条测量和 14 条日记录，心率与脉搏从重合到分离再恢复，含多次降温复测 |
+| `DEMO-001` | 综合样例，共四页：稀疏记录、连续趋势及边界场景、整周空白、末页孤立降温复测；覆盖重合与交叉、断线、刻度边界、日记录和跨页天数 |
 | `DEMO-003` | 9 天特殊情况，含三种体温部位、部位未注明、拒测、离院、体温不升、刻度外值、疼痛 0 分与 10 分、同格多事件、多次手术及产后天数，第二页首日缺测 |
 
 需要自定义表头机构名称时，在项目根目录的 `.env.local` 中设置 `VITE_BTS_INSTITUTION_NAME`，然后重启 Vite。
@@ -32,8 +31,8 @@ pnpm demo
 ## 二、连接 SQL Server
 
 1. 在专用开发数据库中准备可建表、写入样例的账号，并按 [.env.server.example](.env.server.example) 设置本地 `.env.server`。此文件由服务端读取并被 Git 忽略。
-2. 运行 `pnpm db:seed` 创建 `bts` 下的表并插入三份样例。重跑会跳过已存在的样例住院号。只需建表时，也可以在目标开发数据库运行 [database/schema.sql](database/schema.sql)。
-3. 日常查询只需要该模式的读取权限。分别在两个终端运行 `pnpm serve` 和 `pnpm dev`，访问 Vite 输出的地址。查询失败时检查 API 终端和 SQL Server 配置。
+2. 运行 `pnpm db:seed` 创建 `bts` 下的表并插入两份样例。重跑会跳过已存在的样例住院号。只需建表时，也可以在目标开发数据库运行 [database/schema.sql](database/schema.sql)。
+3. 日常查询只需要该模式的读取权限。分别在两个终端运行 `pnpm serve` 和 `pnpm dev`，前端启动后会自动打开系统默认浏览器。查询失败时检查 API 终端和 SQL Server 配置。
 
 API 默认监听 `127.0.0.1:8081`。如修改 `BTS_API_PORT`，启动 Vite 的终端也应设置同一端口。静态构建的基础路径是 `/bts/`，使用反向代理部署时需将 `/bts/api/` 转发为后端的 `/api/`。正式接入患者数据前需由部署方提供身份校验和访问权限。
 
@@ -58,12 +57,12 @@ pnpm test
 pnpm build
 ```
 
-构建产物位于 `dist/`。自动化用例检查缺测、跨页、断点、重复时段和 0 分。演示模式可验证浏览器到接口的流程，数据库约束和连接还需在实际 SQL Server 实例验证。
+构建产物位于 `dist/`。自动化用例检查缺测、跨页、断点、重复时段、零值、样例覆盖及全部事件类型的时间定位。具体覆盖范围见[接口与绘图规则](docs/接口与绘图规则.md#样例与测试覆盖)。演示模式可验证浏览器到接口的流程，数据库约束和连接还需在实际 SQL Server 实例验证。
 
 - `shared/` 保存体温单数据契约。
 - `database/` 保存 SQL Server 建表脚本。
 - `server/` 保存只读查询服务、人工样例和初始化命令。
-- `src/cmpts/bts/` 保存体温单组件、网格与曲线绘制。
+- `src/components/temperature-sheet/` 保存体温单组件、网格与曲线绘制。
 - [体温单绘制业务说明](docs/体温单绘制业务说明.ai.md)记录 Windows HIS 与护理资料的参考依据。
 - [普通住院版实施计划](docs/普通住院版实施计划.ai.md)记录本轮范围和验收。
 - [历史资料](docs/aged/)保存旧版护理资料和绘图说明。

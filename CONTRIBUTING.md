@@ -29,7 +29,7 @@ pnpm demo
 
 ## 修改代码
 
-- 绘图组件位于 `src/cmpts/bts/`，数据映射与分页位于 `chart-model.ts`，绘图与页面交互按职责组织。
+- 绘图组件位于 `src/components/temperature-sheet/`，数据映射与分页位于 `chart-model.ts`，绘图与页面交互按职责组织。
 - 数据契约位于 `shared/temperature-sheet.ts`，新增字段时同步接口文档、数据库映射及样例。
 - 使用固定、可复现的人工数据，明确区分 null、零值、异常值和中断状态。
 - 修改坐标、连线或填充逻辑时，在代码旁说明换算和边界条件。

@@ -4,7 +4,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev": "vite",
+        "dev": "vite --open",
         "demo": "run-p dev:demo serve:demo",
         "dev:demo": "vite --mode demo",
         "serve": "node --env-file-if-exists=.env.server server/index.ts",
