@@ -1,6 +1,6 @@
 # 贡献指南
 
-感谢参与体温单项目。当前开发入口为 `codex/rewrite` 分支，运行方式见 [README](README.md)，项目约定见 [AGENTS.md](AGENTS.md)。
+感谢参与体温单项目。当前开发入口为 `dev` 分支，运行方式见 [README](README.md)，项目约定见 [AGENTS.md](AGENTS.md)。
 
 ## 反馈问题
 
@@ -19,13 +19,13 @@
 从当前开发分支创建自己的工作分支，安装锁定依赖并启动演示。
 
 ```bash
-git switch codex/rewrite
+git switch dev
 git switch -c fix/describe-the-change
 pnpm install --frozen-lockfile
 pnpm demo
 ```
 
-如果通过 Fork 贡献，请让 Pull request 指向上游的 `codex/rewrite` 分支。关联 Issue 或在描述中写清楚解决的问题和复现方式。
+如果通过 Fork 贡献，请让 Pull request 指向上游的 `dev` 分支。关联 Issue 或在描述中写清楚解决的问题和复现方式。
 
 ## 修改代码
 
